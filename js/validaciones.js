@@ -11,27 +11,61 @@ const municipio = document.getElementById("municipio");
 const direccion = document.getElementById("direccion");
 const c_requerimiento = document.getElementById("categoria_requerimiento");
 const equipos = document.getElementById("EquiposSenalizacion");
-const serial = document.getElementById("serial");
 const detalle_requerimiento = document.getElementById("detalle_requerimiento");
 const tipo_cliente = document.getElementById("t_cliente");
-const fecha_compra = document.getElementById("fecha_compra");
 const telefono = document.getElementById("telefono");
-const file = document.getElementById("customFile");
 const politica = document.getElementById("politica");
 const division_comercial = document.getElementById("division_comercial");
+const nombre_cliente_final = document.getElementById("nombre_cliente_final");
+const documento_cliente_final = document.getElementById("documento_cliente_final");
+const correo_cliente_final = document.getElementById("correo_cliente_final");
 const buttonSubmit = document.getElementById("boton");
-let archivo = [];
-let archivoFactura = [];
+
+const PLACEHOLDER = "Selecciona una opción";
+// Líneas (divisiones comerciales) del catálogo de Conecta. RoyalCondor tiene su propio
+// formulario (RegistroRequerimientos), así que aquí no se ofrece.
+const LINEA_SENALIZACION = "Señalización";
+const LINEA_INSTRUMENTACION = "Instrumentación";
+const LINEAS_EXCLUIDAS = ["RoyalCondor"];
+// Con ?division_comercial=Señalización no se pregunta el tipo de cliente: se radica con este.
+const TIPO_CLIENTE_SENALIZACION = "Usuario Final";
+// Con ?division_comercial=Instrumentación solo se ofrecen estos tipos de cliente.
+const TIPOS_CLIENTE_INSTRUMENTACION = ["Usuario Final", "Distribuidor"];
+
+// Respuesta de GET /formulario de Conecta (sin el token): listas, límites de adjuntos y departamentos
+let catalogo = null;
+
 const params = new URLSearchParams(window.location.search);
 const param_division_comercial = params.get("division_comercial");
-console.log(param_division_comercial);
 if (param_division_comercial) {
   document.getElementById("row_division_comercial").style.display = "none";
-  if (param_division_comercial == "Señalización") {
-      document.getElementById("row_tipo_cliente").style.display = "none";
-
+  if (param_division_comercial == LINEA_SENALIZACION) {
+    document.getElementById("row_tipo_cliente").style.display = "none";
   }
 }
+
+function lineaSeleccionada() {
+  return param_division_comercial || division_comercial.value;
+}
+
+function tipoClienteSeleccionado() {
+  return param_division_comercial == LINEA_SENALIZACION
+    ? TIPO_CLIENTE_SENALIZACION
+    : tipo_cliente.value;
+}
+
+function sinSeleccion(select) {
+  return select.value == PLACEHOLDER || select.value == "" || select.value == null;
+}
+
+// Archivos elegidos en la sección de garantía (solo si está visible)
+function archivosSeleccionados() {
+  if (document.getElementById("seccion_garantia").style.display === "none") return [];
+  return Array.from(document.querySelectorAll("#seccion_garantia input[type=file]"))
+    .map((input) => input.files[0])
+    .filter(Boolean);
+}
+
 /* ------------------------------------------------------------------------------------- */
 /*                                       VALIDACIONES                                    */
 /* ------------------------------------------------------------------------------------- */
@@ -43,167 +77,188 @@ function validar_email(email) {
 
 function validaciones() {
   /* Tipo de Cliente */
-  if (
-    param_division_comercial != "Señalización" &&
-    (!param_division_comercial && tipo_cliente.value == "Selecciona una opción" ||
-    tipo_cliente.value == "")
-  ) {
-    document.getElementById("headermensaje").style.background = "#ff3c37";
-    document.getElementById("titulomensaje").innerHTML = "ERROR";
-    document.getElementById("mensaje").innerHTML =
-      "Seleccione el tipo de Cliente";
-    $(".custom-file-label").addClass("selected").html("Choose File");
+  if (param_division_comercial != LINEA_SENALIZACION && sinSeleccion(tipo_cliente)) {
+    mostrarError("Seleccione el tipo de Cliente");
     return false;
   }
 
   /* Nombre del Usuario */
-
-  if (nombre.value == null || nombre.value == "") {
-    document.getElementById("headermensaje").style.background = "#ff3c37";
-    document.getElementById("titulomensaje").innerHTML = "ERROR";
-    document.getElementById("mensaje").innerHTML =
-      "No se lleno el campo nombre";
-    $(".custom-file-label").addClass("selected").html("Choose File");
+  if (nombre.value.trim() == "") {
+    mostrarError("No se lleno el campo nombre");
     return false;
   }
 
   /* Correo del Usuario */
-  console.log(validar_email(correo.value));
-  if (
-    correo.value == null ||
-    correo.value == "" ||
-    validar_email(correo.value) == false
-  ) {
-    document.getElementById("headermensaje").style.background = "#ff3c37";
-    document.getElementById("titulomensaje").innerHTML = "ERROR";
-    document.getElementById("mensaje").innerHTML =
-      "El correo es incorrecto. Se necesita la siguiente estructura: example@example.com";
-    $(".custom-file-label").addClass("selected").html("Choose File");
+  if (!validar_email(correo.value.trim())) {
+    mostrarError(
+      "El correo es incorrecto. Se necesita la siguiente estructura: example@example.com",
+    );
     return false;
   }
 
   /* Tipo de Identificación */
-
-  if (ID.value == "Selecciona una opción" || ID.value == "") {
-    document.getElementById("headermensaje").style.background = "#ff3c37";
-    document.getElementById("titulomensaje").innerHTML = "ERROR";
-    document.getElementById("mensaje").innerHTML =
-      "Seleccione un tipo de identificacion";
-    $(".custom-file-label").addClass("selected").html("Choose File");
+  if (sinSeleccion(ID)) {
+    mostrarError("Seleccione un tipo de identificacion");
     return false;
   }
 
   /* Numero de Identificación */
-
-  if (NID.value == null || NID.value == "" || isNaN(parseInt(NID.value))) {
-    document.getElementById("headermensaje").style.background = "#ff3c37";
-    document.getElementById("titulomensaje").innerHTML = "ERROR";
-    document.getElementById("mensaje").innerHTML =
-      "No ingreso un numero de Identificación (Solo se aceptan numeros)";
-    $(".custom-file-label").addClass("selected").html("Choose File");
+  if (!/^[A-Za-z0-9.\-]{3,20}$/.test(NID.value.trim())) {
+    mostrarError(
+      "Ingrese un número de identificación válido (de 3 a 20 caracteres: letras, números, punto y guion)",
+    );
     return false;
   }
 
   /* Telefono usuario */
-
-  if (
-    telefono.value == null ||
-    telefono.value == "" ||
-    isNaN(parseInt(telefono.value))
-  ) {
-    document.getElementById("headermensaje").style.background = "#ff3c37";
-    document.getElementById("titulomensaje").innerHTML = "ERROR";
-    document.getElementById("mensaje").innerHTML =
-      "No ingreso un numero de telefono (Solo se aceptan numeros)";
-    $(".custom-file-label").addClass("selected").html("Choose File");
+  if (!/^(?=.{7,20}$)\+?[0-9 ()\-]+$/.test(telefono.value.trim())) {
+    mostrarError(
+      "Ingrese un teléfono válido (de 7 a 20 caracteres: números, espacios, paréntesis, guion y un + inicial)",
+    );
     return false;
   }
 
   /* Departamento */
-
-  if (departamento.value == "Selecciona una opción") {
-    document.getElementById("headermensaje").style.background = "#ff3c37";
-    document.getElementById("titulomensaje").innerHTML = "ERROR";
-    document.getElementById("mensaje").innerHTML = "Seleccione un departamento";
-    $(".custom-file-label").addClass("selected").html("Choose File");
+  if (sinSeleccion(departamento)) {
+    mostrarError("Seleccione un departamento");
     return false;
   }
 
   /* Municipio */
-
-  if (municipio.value == "" || municipio.value == null) {
-    document.getElementById("headermensaje").style.background = "#ff3c37";
-    document.getElementById("titulomensaje").innerHTML = "ERROR";
-    document.getElementById("mensaje").innerHTML = "Escriba un municipio";
-    $(".custom-file-label").addClass("selected").html("Choose File");
+  if (municipio.value.trim() == "") {
+    mostrarError("Escriba un municipio");
     return false;
   }
 
   /* Dirección */
-
-  if (direccion.value == "" || direccion.value == null) {
-    document.getElementById("headermensaje").style.background = "#ff3c37";
-    document.getElementById("titulomensaje").innerHTML = "ERROR";
-    document.getElementById("mensaje").innerHTML = "Escriba una dirección";
-    $(".custom-file-label").addClass("selected").html("Choose File");
+  if (direccion.value.trim() == "") {
+    mostrarError("Escriba una dirección");
     return false;
   }
 
   /* Division Comercial */
-  if (
-    !param_division_comercial &&
-    division_comercial.value == "Selecciona una opción" ||
-    division_comercial.value == null
-  ) {
-    document.getElementById("headermensaje").style.background = "#ff3c37";
-    document.getElementById("titulomensaje").innerHTML = "ERROR";
-    document.getElementById("mensaje").innerHTML =
-      "Seleccione una división comercial";
-    $(".custom-file-label").addClass("selected").html("Choose File");
+  if (!param_division_comercial && sinSeleccion(division_comercial)) {
+    mostrarError("Seleccione una división comercial");
     return false;
   }
 
   /* Clase de requerimiento */
-
-  if (
-    c_requerimiento.value == "Selecciona una opción" ||
-    c_requerimiento.value == null
-  ) {
-    document.getElementById("headermensaje").style.background = "#ff3c37";
-    document.getElementById("titulomensaje").innerHTML = "ERROR";
-    document.getElementById("mensaje").innerHTML =
-      "Seleccione un tipo de requerimiento";
-    $(".custom-file-label").addClass("selected").html("Choose File");
+  if (sinSeleccion(c_requerimiento)) {
+    mostrarError("Seleccione un tipo de requerimiento");
     return false;
-  } else {
-    if (c_requerimiento.value == "Reclamo / Producto No Conforme") {
-      if (file.value == null || file.value == "") {
-        document.getElementById("headermensaje").style.background = "#ff3c37";
-        document.getElementById("titulomensaje").innerHTML = "ERROR";
-        document.getElementById("mensaje").innerHTML =
-          "Por favor Seleccione un archivo de evidencia";
-        $(".custom-file-label").addClass("selected").html("Choose File");
-        return false;
-      }
+  }
+  if (c_requerimiento.value == "Reclamo / Producto No Conforme") {
+    if (lineaSeleccionada() == LINEA_SENALIZACION && sinSeleccion(equipos)) {
+      mostrarError("Seleccione el producto que genera el reclamo");
+      return false;
+    }
+    if (archivosSeleccionados().length === 0) {
+      mostrarError("Por favor Seleccione un archivo de evidencia");
+      return false;
     }
   }
 
   /*Detalle del requerimiento */
+  const largoDetalle = detalle_requerimiento.value.trim().length;
+  if (largoDetalle < 10 || largoDetalle > 4000) {
+    mostrarError("Escriba el detalle de su requerimiento (entre 10 y 4.000 caracteres)");
+    return false;
+  }
 
+  /* Correo del cliente final (opcional) */
   if (
-    detalle_requerimiento.value == "" ||
-    detalle_requerimiento.value == null
+    correo_cliente_final.value.trim() != "" &&
+    !validar_email(correo_cliente_final.value.trim())
   ) {
-    document.getElementById("headermensaje").style.background = "#ff3c37";
-    document.getElementById("titulomensaje").innerHTML = "ERROR";
-    document.getElementById("mensaje").innerHTML =
-      "Escriba el detalle de su requerimiento";
-    $(".custom-file-label").addClass("selected").html("Choose File");
+    mostrarError("El correo del cliente final es incorrecto");
     return false;
   }
 
   /*Politica de tratamiento de Datos */
+  if (!politica.checked) {
+    mostrarError(
+      "Debe aceptar la Política de Protección de Datos para radicar su solicitud",
+    );
+    return false;
+  }
   return true;
+}
+
+/* Archivos adjuntos: límites del catálogo */
+
+function validarArchivos(archivos) {
+  const limites = catalogo && catalogo.adjuntos;
+  if (!limites || archivos.length === 0) return true;
+  const megas = (limites.tamanoMaximoBytes / 1048576).toLocaleString("es-CO");
+
+  if (archivos.length > limites.maximoPorPqrs) {
+    mostrarError("Puede adjuntar máximo " + limites.maximoPorPqrs + " archivos");
+    return false;
+  }
+  for (const archivo of archivos) {
+    if (!limites.tiposPermitidos.includes(archivo.type)) {
+      mostrarError(
+        "El tipo del archivo " + escaparHtml(archivo.name) + " no está permitido",
+      );
+      return false;
+    }
+    if (archivo.size === 0 || archivo.size > limites.tamanoMaximoBytes) {
+      mostrarError(
+        "El archivo " +
+          escaparHtml(archivo.name) +
+          " está vacío o supera el tamaño máximo de " +
+          megas +
+          " MB",
+      );
+      return false;
+    }
+  }
+  return true;
+}
+
+/* ------------------------------------------------------------------------------------- */
+/*                                       MENSAJES                                        */
+/* ------------------------------------------------------------------------------------- */
+
+function mostrarError(mensaje) {
+  document.getElementById("headermensaje").style.background = "#ff3c37";
+  document.getElementById("titulomensaje").innerHTML = "ERROR";
+  document.getElementById("mensaje").innerHTML = mensaje;
+}
+
+function escaparHtml(texto) {
+  const div = document.createElement("div");
+  div.textContent = texto;
+  return div.innerHTML;
+}
+
+/* Errores de la API junto a cada campo */
+
+function marcarError(elemento, mensaje) {
+  elemento.classList.add("is-invalid");
+  const feedback = document.createElement("div");
+  feedback.className = "invalid-feedback";
+  feedback.textContent = mensaje;
+  elemento.parentNode.appendChild(feedback);
+  elemento.addEventListener("input", limpiarError, { once: true });
+  elemento.addEventListener("change", limpiarError, { once: true });
+}
+
+function limpiarError(event) {
+  const elemento = event.target;
+  elemento.classList.remove("is-invalid");
+  elemento.parentNode
+    .querySelectorAll(".invalid-feedback")
+    .forEach((feedback) => feedback.remove());
+}
+
+function limpiarErrores() {
+  form.querySelectorAll(".is-invalid").forEach((elemento) => {
+    elemento.classList.remove("is-invalid");
+  });
+  form.querySelectorAll(".invalid-feedback").forEach((feedback) => {
+    feedback.remove();
+  });
 }
 
 /* ------------------------------------------------------------------------------------- */
@@ -266,11 +321,13 @@ function equipoOnchange(seleccion) {
   }
 }
 
-function cargando() {
+function cargando(texto = "Cargando...") {
   document.getElementById("headermensaje").style.background = "#4040ff";
   document.getElementById("titulomensaje").innerHTML = "Cargando";
   document.getElementById("mensaje").innerHTML =
-    '<img src="https://acegif.com/wp-content/uploads/loading-25.gif" alt="Cargando" width="50px" height="50px"><span style="padding-left: 10px">Cargando...</span>';
+    '<img src="https://acegif.com/wp-content/uploads/loading-25.gif" alt="Cargando" width="50px" height="50px"><span style="padding-left: 10px">' +
+    escaparHtml(texto) +
+    "</span>";
 }
 
 function tipoClienteOnchange(select) {

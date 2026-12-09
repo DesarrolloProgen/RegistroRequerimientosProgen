@@ -1,318 +1,360 @@
 window.addEventListener("load", function () {
-  /* ------------------------------ GET API--------------------------------------- */
-  obtenerDatos();
   /* ---------------------Declaración de Variables ------------------------------ */
-  const form = document.forms[0];
-  let now = new Date();
-  let fecha =
-    now.getDate() + "/" + (now.getMonth() + 1) + "/" + now.getFullYear();
-  let minutos = now.getMinutes();
-  if (minutos < 10) minutos = "0" + minutos;
-  let hora = now.getHours() + ":" + minutos;
-  let fechayHora = fecha + " " + hora;
-  const url =
-    "https://prod-23.brazilsouth.logic.azure.com:443/workflows/173e479768634895b9603f0acaa8927f/triggers/manual/paths/invoke?api-version=2016-06-01&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=9z6PMT_1dXq1JSpLLW3S1bRKjCrPq-B4Sy84LsvaLzc&pais=Colombia&ambiente=web";
-  var data = {};
+  // API pública del formulario en PROGEN Conecta (js/config.js).
+  // Se pide con la línea de Señalización: es la única de este formulario con lista de equipos
+  // (las demás listas son las mismas para todas las líneas).
+  const API = PQRS_API_URL;
+  const API_FORMULARIO =
+    API + "/formulario?linea=" + encodeURIComponent(LINEA_SENALIZACION);
+  // El token del formulario vale 4 h; se renueva antes de que venza.
+  const RENOVAR_TOKEN_MS = 3.5 * 60 * 60 * 1000;
+  // Token del formulario (GET /formulario) y cuándo llegó. Se conserva en los
+  // reintentos: con el mismo token Conecta no duplica la PQRS.
+  let tokenFormulario = null;
+  let tokenFormularioEn = 0;
+
+  // Campo de la API -> elemento del formulario (para mostrar los errores 400)
+  const camposFormulario = {
+    categoria: () => c_requerimiento,
+    tipoCliente: () => tipo_cliente,
+    tipoIdentificacion: () => ID,
+    numeroIdentificacion: () => NID,
+    clienteNombre: () => nombre,
+    clienteCorreo: () => correo,
+    clienteTelefono: () => telefono,
+    departamento: () => departamento,
+    ciudad: () => municipio,
+    direccion: () => direccion,
+    linea: () => division_comercial,
+    detalle: () => detalle_requerimiento,
+    aceptaPolitica: () => politica,
+    equipo: () => equipos,
+    clienteFinalNombre: () => nombre_cliente_final,
+    clienteFinalDocumento: () => documento_cliente_final,
+    clienteFinalCorreo: () => correo_cliente_final,
+  };
+
+  cargarCatalogo();
+
   /*-------------------------------------------------------------------------------------------- */
   /*                                  Configurar la Petición                                     */
   /*-------------------------------------------------------------------------------------------- */
-  form.addEventListener("submit", function (event) {
+  form.addEventListener("submit", async function (event) {
     event.preventDefault();
-    if (!validaciones()) return false;
-
-    if (
-      c_requerimiento.value == "Reclamo / Producto No Conforme" ||
-      c_requerimiento.value == "Queja"
-    ) {
-      data = {
-        fecha: fechayHora,
-        nombre: nombre.value,
-        correo: correo.value,
-        ID: ID.value,
-        NID: NID.value,
-        departamento: departamento.value,
-        municipio: municipio.value,
-        direccion: direccion.value,
-        c_requerimiento: c_requerimiento.value,
-        equipos: division_comercial.value == "Señalización" ? equipos.value  : "",
-        serial: "",
-        detalle: detalle_requerimiento.value,
-        tipo_cliente: param_division_comercial == "Señalización" ?  "Cliente Actual" : tipo_cliente.value,
-        cliente_final_nombre:
-          tipo_cliente.value === "Taller de Servicio Autorizado"
-            ? nombre_cliente_final.value
-            : "",
-        cliente_final_documento:
-          tipo_cliente.value === "Taller de Servicio Autorizado"
-            ? documento_cliente_final.value
-            : "",
-        cliente_final_correo:
-          tipo_cliente.value === "Taller de Servicio Autorizado"
-            ? correo_cliente_final.value
-            : "",
-        fecha_compra: "",
-        telefono: telefono.value,
-        politica: politica.checked,
-        archivo: archivo,
-        archivoFactura: "",
-        punto_venta: "",
-        linea: param_division_comercial
-          ? param_division_comercial
-          : division_comercial.value,
-        linea_comercial: "",
-        mayorista: "",
-      };
-    } else {
-      data = {
-        fecha: fechayHora,
-        nombre: nombre.value,
-        correo: correo.value,
-        ID: ID.value,
-        NID: NID.value,
-        departamento: departamento.value,
-        municipio: municipio.value,
-        direccion: direccion.value,
-        c_requerimiento: c_requerimiento.value,
-        equipos: "",
-        fecha_compra: "",
-        serial: "",
-        detalle: detalle_requerimiento.value,
-        telefono: telefono.value,
-        tipo_cliente:  param_division_comercial == "Señalización" ?  "Cliente Actual" : tipo_cliente.value,
-        cliente_final_nombre:
-          tipo_cliente.value === "Taller de Servicio Autorizado"
-            ? nombre_cliente_final.value
-            : "",
-        cliente_final_documento:
-          tipo_cliente.value === "Taller de Servicio Autorizado"
-            ? documento_cliente_final.value
-            : "",
-        cliente_final_correo:
-          tipo_cliente.value === "Taller de Servicio Autorizado"
-            ? correo_cliente_final.value
-            : "",
-        politica: politica.checked,
-        archivo: "",
-        punto_venta: "",
-        archivoFactura: "",
-        linea: param_division_comercial
-          ? param_division_comercial
-          : division_comercial.value,
-        linea_comercial: "",
-        mayorista: "",
-      };
+    limpiarErrores();
+    if (!catalogo) {
+      mostrarError(
+        "No fue posible cargar las listas del formulario. Recargue la página e intente nuevamente.",
+      );
+      return false;
     }
+    if (!validaciones()) return false;
+    const archivos = archivosSeleccionados();
+    if (!validarArchivos(archivos)) return false;
 
-    const settings = {
-      method: "POST",
-      body: JSON.stringify(data),
-      headers: {
-        "Content-Type": "application/json",
-      },
-    };
-    console.log(data);
     cargando();
-    enviarPeticion(settings);
+    buttonSubmit.disabled = true;
+    try {
+      if (!tokenFormulario || Date.now() - tokenFormularioEn > RENOVAR_TOKEN_MS) {
+        await cargarCatalogo();
+      }
+      if (!tokenFormulario) {
+        mostrarError(
+          "No fue posible conectar con el servidor. Revise su conexión e intente nuevamente.",
+        );
+        return false;
+      }
+      await radicar(construirPqrs(), archivos);
+    } finally {
+      buttonSubmit.disabled = false;
+    }
   });
+
+  // Valor de un campo opcional: null si está vacío o sin seleccionar
+  function opcional(valor) {
+    valor = (valor || "").trim();
+    return valor === "" || valor === PLACEHOLDER ? null : valor;
+  }
+
+  function construirPqrs() {
+    const linea = lineaSeleccionada();
+    const esTaller = tipo_cliente.value === "Taller de Servicio Autorizado";
+    const conEquipo =
+      linea === LINEA_SENALIZACION &&
+      c_requerimiento.value == "Reclamo / Producto No Conforme";
+
+    return {
+      token: tokenFormulario,
+      sitioWeb: document.getElementById("sitioWeb").value,
+      categoria: c_requerimiento.value,
+      tipoCliente: tipoClienteSeleccionado(),
+      tipoIdentificacion: ID.value,
+      numeroIdentificacion: NID.value.trim(),
+      clienteNombre: nombre.value.trim(),
+      clienteCorreo: correo.value.trim(),
+      clienteTelefono: telefono.value.trim(),
+      departamento: departamento.value,
+      ciudad: municipio.value.trim(),
+      direccion: direccion.value.trim(),
+      linea: linea,
+      detalle: detalle_requerimiento.value.trim(),
+      aceptaPolitica: politica.checked,
+      equipo: conEquipo ? opcional(equipos.value) : null,
+      clienteFinalNombre: esTaller ? opcional(nombre_cliente_final.value) : null,
+      clienteFinalDocumento: esTaller
+        ? opcional(documento_cliente_final.value)
+        : null,
+      clienteFinalCorreo: esTaller ? opcional(correo_cliente_final.value) : null,
+    };
+  }
 
   /*-------------------------------------------------------------------------------------------- */
   /*                                       Enviar Peticion                                       */
   /*-------------------------------------------------------------------------------------------- */
 
-  function enviarPeticion(settings) {
-    fetch(url, settings)
-      .then(async (response) => {
-        let resp = await response.json();
-        console.log(resp);
-        document.getElementById("headermensaje").style.background = "#6EF05F";
-        document.getElementById("titulomensaje").innerHTML = "Realizado";
-        document.getElementById("mensaje").innerHTML =
-          "Se realizó correctamente su registro. La PQRSF asignada a su solicitud es: " +
-          resp.registro;
-        document.getElementById("formulario").reset();
-        $(".custom-file-label").addClass("selected").html("Choose File");
-        archivo = [];
-        return response.json;
-      })
-      .catch((err) => {
-        console.log("Promesa Rechazada");
-        console.log(err);
-        document.getElementById("headermensaje").style.background = "#ff3c37";
-        document.getElementById("titulomensaje").innerHTML = "ERROR";
-        document.getElementById("mensaje").innerHTML =
-          "Algo salio mal.... Recargue la pagina e intete nuevamente<br>" + err;
+  async function radicar(pqrs, archivos) {
+    let response, cuerpo;
+    try {
+      response = await fetch(API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(pqrs),
       });
+      cuerpo = await response.json().catch(() => ({}));
+    } catch (err) {
+      console.error(err);
+      mostrarError(
+        "No pudimos comunicarnos con el servidor. Revise su conexión e intente nuevamente; su solicitud no se duplicará.",
+      );
+      return;
+    }
+
+    if (response.status === 400) {
+      mostrarErroresCampos(cuerpo);
+      const mensajes = [cuerpo.message].concat(
+        (Array.isArray(cuerpo.details) ? cuerpo.details : []).map((d) => d.message),
+      );
+      // Una lista cambió en el portal o el formulario venció: se recarga (y con él, el token).
+      if (
+        mensajes.some(
+          (m) =>
+            typeof m === "string" &&
+            (m.includes("no es una opción válida") ||
+              m.includes("no está en el catálogo") ||
+              m.includes("venció")),
+        )
+      ) {
+        cargarCatalogo();
+      }
+      return;
+    }
+    if (response.status !== 201 && response.status !== 200) {
+      mostrarError(
+        escaparHtml(
+          cuerpo.message || "Algo salió mal. Intente nuevamente en unos minutos.",
+        ),
+      );
+      return;
+    }
+
+    // Radicada (201) o ya la había radicado este formulario (200): en ambos casos es éxito.
+    const fallidos = await subirArchivos(cuerpo.numero, cuerpo.token, archivos);
+    mostrarExito(cuerpo.numero, pqrs.clienteCorreo, fallidos);
+    // Un token radica una sola PQRS: para la siguiente se pide otro.
+    tokenFormulario = null;
+    form.reset();
+    $(".custom-file-label").each(function (i) {
+      $(this).removeClass("selected").html("Selecciona Archivo No." + (i + 1));
+    });
+    cargarCatalogo();
+  }
+
+  // Sube los archivos uno a uno. Devuelve los que fallaron.
+  async function subirArchivos(numero, tokenPqrs, archivos) {
+    const fallidos = [];
+    for (let i = 0; i < archivos.length; i++) {
+      const archivo = archivos[i];
+      cargando("Adjuntando archivo " + (i + 1) + " de " + archivos.length + "...");
+      try {
+        await subirArchivo(numero, tokenPqrs, archivo);
+      } catch (err) {
+        console.error(err);
+        fallidos.push({ nombre: archivo.name, motivo: err.motivo || "Sin conexión" });
+      }
+    }
+    return fallidos;
+  }
+
+  // Los 3 pasos de Conecta: pedir la subida, enviar el archivo y confirmar.
+  async function subirArchivo(numero, tokenPqrs, archivo) {
+    const base = API + "/" + encodeURIComponent(numero) + "/adjuntos";
+    const pedido = await llamar(base, tokenPqrs, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        nombre: archivo.name,
+        tipoContenido: archivo.type,
+        tamano: archivo.size,
+      }),
+    });
+    const ruta = base + "/" + encodeURIComponent(pedido.adjuntoId);
+    await llamar(ruta + "/archivo", tokenPqrs, {
+      method: "PUT",
+      headers: { "Content-Type": archivo.type },
+      body: archivo,
+    });
+    await llamar(ruta + "/confirmar", tokenPqrs, { method: "POST" });
+  }
+
+  // fetch con el token de la PQRS; un error lleva el mensaje de Conecta en `motivo`.
+  async function llamar(url, tokenPqrs, opciones) {
+    opciones.headers = Object.assign({}, opciones.headers, { "X-Pqrs-Token": tokenPqrs });
+    const response = await fetch(url, opciones);
+    const cuerpo = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error("Adjunto: " + response.status);
+      error.motivo = cuerpo.message || "Error " + response.status;
+      throw error;
+    }
+    return cuerpo;
+  }
+
+  function mostrarExito(numero, correoCliente, fallidos) {
+    document.getElementById("headermensaje").style.background = "#6EF05F";
+    document.getElementById("titulomensaje").innerHTML = "Realizado";
+    let mensaje =
+      "Se realizó correctamente su registro. El número de radicado de su solicitud es: <b>" +
+      escaparHtml(numero) +
+      "</b>.<br>Recibirá la confirmación y las respuestas en el correo " +
+      escaparHtml(correoCliente) +
+      ".";
+    if (fallidos.length > 0) {
+      mensaje +=
+        "<br><br><b>Su solicitud quedó radicada, pero no fue posible adjuntar estos archivos:</b><ul>" +
+        fallidos
+          .map(
+            (f) =>
+              "<li>" + escaparHtml(f.nombre) + ": " + escaparHtml(f.motivo) + "</li>",
+          )
+          .join("") +
+        "</ul>";
+    }
+    document.getElementById("mensaje").innerHTML = mensaje;
+  }
+
+  function mostrarErroresCampos(cuerpo) {
+    const details = Array.isArray(cuerpo.details) ? cuerpo.details : [];
+    const errores = [];
+    for (const detalle of details) {
+      const elemento = camposFormulario[detalle.field]
+        ? camposFormulario[detalle.field]()
+        : null;
+      if (elemento) marcarError(elemento, detalle.message);
+      errores.push("<li>" + escaparHtml(detalle.message) + "</li>");
+    }
+    mostrarError(
+      errores.length > 0
+        ? "Revise los campos marcados en el formulario:<ul>" + errores.join("") + "</ul>"
+        : escaparHtml(cuerpo.message || "Datos inválidos."),
+    );
   }
 
   /*-------------------------------------------------------------------------------------------- */
-  /*                             Obtener Datos de la Base de datos                               */
+  /*                          Listas del formulario (catálogo de PROGEN)                         */
   /*-------------------------------------------------------------------------------------------- */
 
-  function obtenerDatos() {
-    var url =
-      "https://prod-28.brazilsouth.logic.azure.com:443/workflows/be2d5679275e4f098a00f40ec0f04a29/triggers/manual/paths/invoke?api-version=2016-06-01&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=P66ODxcUOPOzaI2KUyOHPF0AYDrTRl1nHU-XhAAI94o&pais=colombia";
-    fetch(url)
-      .then((response) => {
-        return response.json();
-      })
-      .then(function (data) {
-        var listID = "<option disabled selected>Selecciona una opción</option>";
-        var listDep =
-          "<option disabled selected>Selecciona una opción</option>";
-        var listCat =
-          "<option disabled selected>Selecciona una opción</option>";
-        var listCliente =
-          "<option disabled selected>Selecciona una opción</option>";
-        var listDivCom =
-          "<option disabled selected>Selecciona una opción</option>";
-        var listSen =
-          "<option disabled selected>Selecciona una opción</option>";
-        for (var i = 0; i < data.value.length; i++) {
-          if (data.value[i].Identificacion != "") {
-            listID +=
-              "<option value='" +
-              data.value[i].Identificacion +
-              "'>" +
-              data.value[i].Identificacion +
-              "</option>";
-          }
-        }
+  // GET /formulario: listas, límites de adjuntos, departamentos y el token para radicar.
+  async function cargarCatalogo() {
+    try {
+      const response = await fetch(API_FORMULARIO);
+      if (!response.ok) throw new Error("Formulario: " + response.status);
+      const datos = await response.json();
+      if (!esCatalogo(datos)) throw new Error("Formulario: respuesta inválida");
+      tokenFormulario = datos.token;
+      tokenFormularioEn = Date.now();
+      const { token: _token, ...listas } = datos;
+      catalogo = listas;
+      try {
+        localStorage.setItem("catalogoPqrsProgen", JSON.stringify(catalogo));
+      } catch (e) {}
+    } catch (err) {
+      console.error(err);
+      // Respaldo: última copia guardada en este navegador
+      try {
+        const copia = JSON.parse(localStorage.getItem("catalogoPqrsProgen"));
+        if (esCatalogo(copia)) catalogo = copia;
+      } catch (e) {}
+    }
+    if (catalogo) poblarListas();
+  }
 
-        for (var i = 0; i < data.value.length; i++) {
-          if (data.value[i].Departamento != "") {
-            listDep +=
-              "<option value='" +
-              data.value[i].Departamento +
-              "'>" +
-              data.value[i].Departamento +
-              "</option>";
-          }
-        }
-        for (var i = 0; i < data.value.length; i++) {
-          if (data.value[i].Requerimiento != "") {
-            listCat +=
-              "<option value='" +
-              data.value[i].Requerimiento +
-              "'>" +
-              data.value[i].Requerimiento +
-              "</option>";
-          }
-        }
-        for (var i = 0; i < data.value.length; i++) {
-          if (data.value[i].Division_Comercial != "") {
-            listDivCom +=
-              "<option value='" +
-              data.value[i].Division_Comercial +
-              "'>" +
-              data.value[i].Division_Comercial +
-              "</option>";
-          }
-        }
-        for (var i = 0; i < data.value.length; i++) {
-          if (data.value[i].Tipo_cliente != "") {
-            listCliente +=
-              "<option value='" +
-              data.value[i].Tipo_cliente +
-              "'>" +
-              data.value[i].Tipo_cliente +
-              "</option>";
-          }
-        }
-        for (var i = 0; i < data.value.length; i++) {
-          if (data.value[i].Senalizacion != "") {
-            listSen +=
-              "<option value='" +
-              data.value[i].Senalizacion +
-              "'>" +
-              data.value[i].Senalizacion +
-              "</option>";
-          }
-        }
-        document.querySelector("#ID").innerHTML = listID;
-        document.querySelector("#Departamento").innerHTML = listDep;
-        document.querySelector("#categoria_requerimiento").innerHTML = listCat;
-        document.querySelector('#EquiposSenalizacion').innerHTML =listSen
-        if (param_division_comercial) {
-          if (param_division_comercial == "Instrumentación") {
-            var lisTipoClienteIns =
-              "<option disabled selected>Selecciona una opción</option>";
-            lisTipoClienteIns +=
-              "<option value='Cliente Actual'>Cliente Actual</option>";
-            lisTipoClienteIns +=
-              "<option value='Distribuidor'>Distribuidor</option>";
-            document.querySelector("#t_cliente").innerHTML = lisTipoClienteIns;
-          }
-        } else {
-          document.querySelector("#t_cliente").innerHTML = listCliente;
-        }
-        $("#division_comercial").html(listDivCom);
-        console.log(data);
-      })
-      .catch(function (errors) {
-        console.error(errors);
+  function esCatalogo(datos) {
+    return Boolean(datos && datos.opciones && typeof datos.opciones === "object");
+  }
+
+  function poblarListas() {
+    const opciones = catalogo.opciones;
+    llenarSelect(c_requerimiento, opciones.categoria || []);
+    llenarSelect(ID, opciones.tipoIdentificacion || []);
+    llenarSelect(departamento, catalogo.departamentos || []);
+    llenarSelect(equipos, opciones.equipo || []);
+    llenarSelect(
+      division_comercial,
+      (opciones.linea || []).filter((l) => LINEAS_EXCLUIDAS.indexOf(l) === -1),
+    );
+    llenarSelect(
+      tipo_cliente,
+      (opciones.tipoCliente || []).filter(
+        (t) =>
+          param_division_comercial !== LINEA_INSTRUMENTACION ||
+          TIPOS_CLIENTE_INSTRUMENTACION.indexOf(t) !== -1,
+      ),
+    );
+    // Con la división en el enlace (?division_comercial=…), el select oculto queda en ella
+    // para que se muestren sus campos (p. ej. los equipos de Señalización).
+    if (param_division_comercial) {
+      if (division_comercial.querySelector('option[value="' + CSS.escape(param_division_comercial) + '"]')) {
+        division_comercial.value = param_division_comercial;
+      } else {
+        console.error("La división del enlace no está en el catálogo:", param_division_comercial);
+      }
+    }
+
+    const adjuntos = catalogo.adjuntos;
+    if (adjuntos) {
+      document.querySelectorAll("#seccion_garantia input[type=file]").forEach((input) => {
+        input.accept = adjuntos.tiposPermitidos.join(",");
       });
+      document.getElementById("limitesArchivos").textContent =
+        "Tamaño máximo por archivo: " +
+        (adjuntos.tamanoMaximoBytes / 1048576).toLocaleString("es-CO") +
+        " MB.";
+    }
+  }
+
+  // Llena un select conservando la opción elegida si sigue en la lista
+  function llenarSelect(select, valores) {
+    const actual = select.value;
+    select.innerHTML = "";
+    const placeholder = document.createElement("option");
+    placeholder.textContent = PLACEHOLDER;
+    placeholder.disabled = true;
+    placeholder.defaultSelected = true;
+    placeholder.selected = true;
+    select.appendChild(placeholder);
+    for (const valor of valores) {
+      const option = document.createElement("option");
+      option.value = valor;
+      option.textContent = valor;
+      select.appendChild(option);
+    }
+    if (valores.includes(actual)) select.value = actual;
   }
 });
 
 /*-------------------------------------------------------------------------------------------- */
 /*                                  Funciones Adicionales                                      */
 /*-------------------------------------------------------------------------------------------- */
-
-/*--------------------------------  Guardar Archivo en Array  ---------------------------------*/
-function saveFile(f) {
-  const file = f.files[0];
-  console.log(file.stream());
-  const fr = new FileReader();
-  fr.addEventListener(
-    "load",
-    function () {
-      let contenido = fr.result.split(",");
-      const obj = {
-        filename: file.name,
-        mimeType: file.type,
-        contenido: {
-          "$content-type": file.type,
-          $content: contenido[1],
-        },
-      };
-      archivo.push(obj);
-    },
-    false
-  );
-
-  if (file) {
-    fr.readAsDataURL(file);
-  }
-  console.log(archivo);
-}
-
-/*--------------------------------  Guardar Archivo de Factura  ---------------------------------*/
-function saveFileFactura(f) {
-  const file = f.files[0];
-  console.log(file.stream());
-  const fr = new FileReader();
-  fr.addEventListener(
-    "load",
-    function () {
-      let contenido = fr.result.split(",");
-      const obj = {
-        filename: file.name,
-        mimeType: file.type,
-        contenido: {
-          "$content-type": file.type,
-          $content: contenido[1],
-        },
-      };
-      archivo.push(obj);
-    },
-    false
-  );
-
-  if (file) {
-    fr.readAsDataURL(file);
-  }
-  console.log(archivo);
-}
 
 // Nombre del archivo al seleccionarlo
 $(".custom-file-input").on("change", function () {
