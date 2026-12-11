@@ -1,25 +1,272 @@
-label{
-    margin: 2px;
-    font-size: smaller;
-}
-input::-webkit-input-placeholder {
-      font-size: smaller;
-    }
-option{
-    font-size: smaller;
-}
-select.form-control{
-    font-size: smaller;
-}
-input.form-control{
-    font-size: smaller
+/* ------------------------------------------------------------------------------------- */
+/*            AJUSTES DEL FORMULARIO DE REQUERIMIENTOS (sobre css/progen.css)             */
+/* ------------------------------------------------------------------------------------- */
+/*
+  css/progen.css es una copia de ZonaClientes/css/progen.css: los tokens y componentes
+  se cambian allá y se vuelven a copiar. Aquí va sólo lo que este formulario tiene y
+  Zona Clientes no: el área de texto, la descripción de la categoría, la evidencia,
+  los errores de la API junto al campo y el modal de mensajes.
+*/
+
+/* ----------------------------  Paleta del portal PROGEN  --------------------------- */
+/*
+  Colores de portal-progen-frontend (DESIGN.md, src/styles/_tokens.scss) puestos en las
+  variables de progen.css: papel claro, tinta oscura y un solo acento, el azul PROGEN.
+  Sólo vista de día: el formulario va embebido en el sitio web, que es claro.
+*/
+:root {
+  /* Azul de marca */
+  --brand: #0b0f9f; /* Azul PROGEN: botón principal, paso actual, foco */
+  --brand-hover: #090c85; /* Azul Logo */
+  --brand-press: #070a6c; /* Azul presionado */
+  --brand-soft: #ecedfb; /* Azul Tinte */
+  --focus: #dcdef8; /* Azul Tinte Firme: halo de foco */
+  --focus-ring: 0 0 0 2px var(--brand);
+
+  /* Neutros */
+  --canvas: #faf7f7; /* Papel */
+  --surface: #ffffff; /* Superficie */
+  --readonly: #eef0f8; /* Gris Claro */
+  --field: #f7f8fc; /* Gris Hundido: fondo de campos */
+  --ink: #111318; /* Tinta */
+  --text-2: #5b616e; /* Gris Legible */
+  --muted: #5b616e;
+  --placeholder: #878d99; /* Gris */
+  --divider: #e1e4ef; /* Borde */
+  --border: #cdd1e0; /* Borde Firme */
+  /*
+    Borde de los controles: Gris (#878d99, 3.4:1 sobre blanco). Borde Firme (#cdd1e0) da
+    1.5:1 y WCAG 1.4.11 pide 3:1 para que el campo se distinga.
+  */
+  --border-control: #878d99;
+  --border-hover: #5b616e;
+  --disabled-bg: #e1e4ef;
+  --disabled-text: #5b616e;
+
+  /* Estados (fondo / texto) */
+  --ok: #2e5b3a; /* Completado */
+  --ok-bg: #e6efe7;
+  --ok-text: #2e5b3a;
+  --warn: #8a4b2a; /* Pendiente */
+  --warn-bg: #f6ede2;
+  --warn-text: #8a4b2a;
+  --warn-line: #b4703f;
+  --error: #8a3232; /* Bloqueado / Rechazado */
+  --error-bg: #f7e7e7;
+  --error-text: #8a3232;
+  --chip-req: #8a3232;
+  --chip-req-bg: #f7e7e7;
+
+  /* Panel azul (riel / expediente) */
+  --expediente: #0b0f9f;
+  --exp-text: rgba(255, 255, 255, 0.74);
+  --exp-body: rgba(255, 255, 255, 0.74);
 }
 
-.helpCategoria {
-    background-color: yellow;
-    border:solid;
-    margin-top: 15px;    
+.entrada {
+  background-color: var(--field);
 }
+
+.entrada:focus {
+  background-color: var(--surface);
+}
+
+.boton-principal:active:not(:disabled) {
+  background: var(--brand-press);
+}
+
+.boton-secundario:hover {
+  background: var(--brand-soft);
+}
+
+/* Cliente final: subsección dentro de "Datos de contacto" */
+.subseccion {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--divider);
+  padding: 20px 0 0;
+}
+
+.subseccion-titulo {
+  float: left;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.subseccion .ayuda {
+  clear: both;
+  padding-top: 4px;
+}
+
+.subseccion .campos {
+  padding-top: 16px;
+}
+
+/* Detalle del requerimiento */
+textarea.entrada {
+  height: auto;
+  min-height: 144px;
+  padding: 12px 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+/* Descripción de la categoría elegida (ticketOnchange) */
+.helpCategoria {
+  background: var(--brand-soft);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.helpCategoria p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
 .helpCategoria span {
-    font-weight: bolder;
+  font-weight: 700;
+}
+
+/* Reclamo o queja: producto y evidencia */
+.garantia {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.campo-equipo {
+  max-width: 380px;
+}
+
+.garantia .doc-cabeza {
+  align-items: center;
+}
+
+/* Errores de la API junto a cada campo (marcarError) */
+.entrada.is-invalid {
+  border-color: var(--error);
+}
+
+.invalid-feedback {
+  display: block;
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 700;
+  color: var(--error);
+}
+
+/* ----------------------------  Modal de mensajes  ---------------------------------- */
+
+.modal-content {
+  border: 0;
+  box-shadow:
+    0 24px 48px -12px rgba(35, 32, 28, 0.24),
+    0 4px 12px rgba(35, 32, 28, 0.08);
+  border-radius: 14px;
+  overflow: hidden;
+  font-family: var(--font);
+  color: var(--ink);
+}
+
+.modal-header {
+  border-bottom: 1px solid var(--divider);
+  padding: 18px 24px;
+}
+
+.modal-title {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.modal-body {
+  padding: 20px 24px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.modal-body ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+.modal-footer {
+  border-top: 1px solid var(--divider);
+  padding: 14px 24px;
+}
+
+.modal-footer .boton-principal {
+  height: 44px;
+  padding: 0 20px;
+  font-size: 16px;
+}
+
+.modal-footer .boton-secundario {
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 16px;
+}
+
+/* Estado del mensaje (estadoMensaje en validaciones.js): color + título, nunca sólo color */
+.modal-estado--exito {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.modal-estado--error {
+  background: var(--error-bg);
+  color: var(--error-text);
+}
+
+.modal-estado--cargando {
+  background: var(--brand-soft);
+  color: var(--ink);
+}
+
+.modal-estado .close {
+  color: inherit;
+  opacity: 0.8;
+  text-shadow: none;
+}
+
+.mensaje-cargando {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+/* Velo del modal (DESIGN.md: sombra Flotante con velo) */
+.modal-backdrop.show {
+  opacity: 1;
+  background: rgba(35, 32, 28, 0.42);
+}
+
+/* Autorización: con el envío en la botonera, el check cierra la tarjeta */
+.autorizacion {
+  padding-bottom: 4px;
+}
+
+/* El error de la política va debajo del texto, no a su lado */
+.autorizacion {
+  flex-wrap: wrap;
+}
+
+.autorizacion .invalid-feedback {
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: 34px;
+}
+
+/* Grupos de campos que se muestran u ocultan juntos (dirección de Colombia o de México):
+   sus campos siguen en la rejilla de .campos */
+.grupo-campos {
+  display: contents;
 }

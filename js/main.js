@@ -22,8 +22,9 @@ window.addEventListener("load", function () {
     clienteNombre: () => nombre,
     clienteCorreo: () => correo,
     clienteTelefono: () => telefono,
-    departamento: () => departamento,
-    ciudad: () => municipio,
+    departamento: () => (esTierragro() ? estado_mx : departamento),
+    ciudad: () => (esTierragro() ? municipio_mx : municipio),
+    pais: () => tipo_cliente,
     direccion: () => direccion,
     linea: () => division_comercial,
     detalle: () => detalle_requerimiento,
@@ -89,13 +90,15 @@ window.addEventListener("load", function () {
       categoria: c_requerimiento.value,
       tipoCliente: tipoClienteSeleccionado(),
       tipoIdentificacion: ID.value,
-      numeroIdentificacion: NID.value.trim(),
+      numeroIdentificacion: numeroIdentificacion(),
       clienteNombre: nombre.value.trim(),
       clienteCorreo: correo.value.trim(),
       clienteTelefono: telefono.value.trim(),
-      departamento: departamento.value,
-      ciudad: municipio.value.trim(),
-      direccion: direccion.value.trim(),
+      // Tierragro: dirección de México (ver direccionParaConecta)
+      ...(esTierragro() ? { pais: PAIS_TIERRAGRO } : {}),
+      departamento: esTierragro() ? estado_mx.value : departamento.value,
+      ciudad: esTierragro() ? municipio_mx.value : municipio.value.trim(),
+      direccion: direccionParaConecta(),
       linea: linea,
       detalle: detalle_requerimiento.value.trim(),
       aceptaPolitica: politica.checked,
@@ -163,9 +166,10 @@ window.addEventListener("load", function () {
     // Un token radica una sola PQRS: para la siguiente se pide otro.
     tokenFormulario = null;
     form.reset();
-    $(".custom-file-label").each(function (i) {
-      $(this).removeClass("selected").html("Selecciona Archivo No." + (i + 1));
-    });
+    tipoClienteOnchange(tipo_cliente);
+    departamentoOnchange(departamento);
+    estadoOnchange(estado_mx);
+    irAPaso(0, false);
     cargarCatalogo();
   }
 
@@ -220,8 +224,8 @@ window.addEventListener("load", function () {
   }
 
   function mostrarExito(numero, correoCliente, fallidos) {
-    document.getElementById("headermensaje").style.background = "#6EF05F";
-    document.getElementById("titulomensaje").innerHTML = "Realizado";
+    estadoMensaje("exito");
+    document.getElementById("titulomensaje").innerHTML = "Solicitud radicada";
     let mensaje =
       "Se realizó correctamente su registro. El número de radicado de su solicitud es: <b>" +
       escaparHtml(numero) +
@@ -295,8 +299,10 @@ window.addEventListener("load", function () {
   function poblarListas() {
     const opciones = catalogo.opciones;
     llenarSelect(c_requerimiento, opciones.categoria || []);
-    llenarSelect(ID, opciones.tipoIdentificacion || []);
+    // Con Tierragro, los documentos de México (documentosIdentificacion)
+    llenarSelect(ID, documentosIdentificacion());
     llenarSelect(departamento, catalogo.departamentos || []);
+    departamentoOnchange(departamento);
     llenarSelect(equipos, opciones.equipo || []);
     llenarSelect(
       division_comercial,
@@ -331,33 +337,4 @@ window.addEventListener("load", function () {
         " MB.";
     }
   }
-
-  // Llena un select conservando la opción elegida si sigue en la lista
-  function llenarSelect(select, valores) {
-    const actual = select.value;
-    select.innerHTML = "";
-    const placeholder = document.createElement("option");
-    placeholder.textContent = PLACEHOLDER;
-    placeholder.disabled = true;
-    placeholder.defaultSelected = true;
-    placeholder.selected = true;
-    select.appendChild(placeholder);
-    for (const valor of valores) {
-      const option = document.createElement("option");
-      option.value = valor;
-      option.textContent = valor;
-      select.appendChild(option);
-    }
-    if (valores.includes(actual)) select.value = actual;
-  }
-});
-
-/*-------------------------------------------------------------------------------------------- */
-/*                                  Funciones Adicionales                                      */
-/*-------------------------------------------------------------------------------------------- */
-
-// Nombre del archivo al seleccionarlo
-$(".custom-file-input").on("change", function () {
-  var fileName = $(this).val().split("\\").pop();
-  $(this).siblings(".custom-file-label").addClass("selected").html(fileName);
 });
