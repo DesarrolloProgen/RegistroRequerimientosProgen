@@ -20,6 +20,11 @@ const nombre_cliente_final = document.getElementById("nombre_cliente_final");
 const documento_cliente_final = document.getElementById("documento_cliente_final");
 const correo_cliente_final = document.getElementById("correo_cliente_final");
 const buttonSubmit = document.getElementById("boton");
+// Dirección de México (tipo de cliente Tierragro)
+const estado_mx = document.getElementById("estado_mx");
+const municipio_mx = document.getElementById("municipio_mx");
+const colonia_mx = document.getElementById("colonia_mx");
+const cp_mx = document.getElementById("cp_mx");
 
 const PLACEHOLDER = "Selecciona una opción";
 // Líneas (divisiones comerciales) del catálogo de Conecta. RoyalCondor tiene su propio
@@ -31,6 +36,15 @@ const LINEAS_EXCLUIDAS = ["RoyalCondor"];
 const TIPO_CLIENTE_SENALIZACION = "Usuario Final";
 // Con ?division_comercial=Instrumentación solo se ofrecen estos tipos de cliente.
 const TIPOS_CLIENTE_INSTRUMENTACION = ["Usuario Final", "Distribuidor"];
+
+// Tierragro (TIERRAGRO S.A. de C.V.) radica desde México: dirección de México y sus documentos.
+// Conecta lo acepta en cualquier línea (TIPO_CLIENTE_TIERRAGRO en pqrs.catalog.ts).
+const TIPO_CLIENTE_TIERRAGRO = "Tierragro";
+const PAIS_TIERRAGRO = "México";
+// Iguales a DOCUMENTOS_POR_PAIS["México"] de Conecta
+const DOCUMENTOS_MEXICO = ["RFC", "CURP", "Pasaporte"];
+const RFC = /^[A-ZÑ&]{3,4}\d{6}[A-Z\d]{3}$/i;
+const CURP = /^[A-Z][AEIOUX][A-Z]{2}\d{6}[HMX][A-Z]{5}[A-Z\d]\d$/i;
 
 // Respuesta de GET /formulario de Conecta (sin el token): listas, límites de adjuntos y departamentos
 let catalogo = null;
@@ -54,6 +68,48 @@ function tipoClienteSeleccionado() {
     : tipo_cliente.value;
 }
 
+function esTierragro() {
+  return tipoClienteSeleccionado() === TIPO_CLIENTE_TIERRAGRO;
+}
+
+// Tipos de identificación: los de México para Tierragro; si no, los del catálogo
+function documentosIdentificacion() {
+  if (esTierragro()) return DOCUMENTOS_MEXICO;
+  return (catalogo && catalogo.opciones.tipoIdentificacion) || [];
+}
+
+// RFC y CURP van en mayúsculas
+function numeroIdentificacion() {
+  const numero = NID.value.trim();
+  return esTierragro() ? numero.toUpperCase() : numero;
+}
+
+// Lo que va en "direccion" de Conecta: en México, la calle con la colonia y el código postal
+function direccionParaConecta() {
+  const calle = direccion.value.trim();
+  if (!esTierragro()) return calle;
+  return calle + ", Col. " + colonia_mx.value.trim() + ", C.P. " + cp_mx.value.trim();
+}
+
+// Llena un select conservando la opción elegida si sigue en la lista
+function llenarSelect(select, valores) {
+  const actual = select.value;
+  select.innerHTML = "";
+  const placeholder = document.createElement("option");
+  placeholder.textContent = PLACEHOLDER;
+  placeholder.disabled = true;
+  placeholder.defaultSelected = true;
+  placeholder.selected = true;
+  select.appendChild(placeholder);
+  for (const valor of valores) {
+    const option = document.createElement("option");
+    option.value = valor;
+    option.textContent = valor;
+    select.appendChild(option);
+  }
+  if (valores.includes(actual)) select.value = actual;
+}
+
 function sinSeleccion(select) {
   return select.value == PLACEHOLDER || select.value == "" || select.value == null;
 }
@@ -75,114 +131,191 @@ function validar_email(email) {
   return regex.test(email) ? true : false;
 }
 
-function validaciones() {
-  /* Tipo de Cliente */
-  if (param_division_comercial != LINEA_SENALIZACION && sinSeleccion(tipo_cliente)) {
-    mostrarError("Seleccione el tipo de Cliente");
-    return false;
-  }
-
-  /* Nombre del Usuario */
-  if (nombre.value.trim() == "") {
-    mostrarError("No se lleno el campo nombre");
-    return false;
-  }
-
-  /* Correo del Usuario */
-  if (!validar_email(correo.value.trim())) {
-    mostrarError(
-      "El correo es incorrecto. Se necesita la siguiente estructura: example@example.com",
-    );
-    return false;
-  }
-
-  /* Tipo de Identificación */
-  if (sinSeleccion(ID)) {
-    mostrarError("Seleccione un tipo de identificacion");
-    return false;
-  }
-
-  /* Numero de Identificación */
-  if (!/^[A-Za-z0-9.\-]{3,20}$/.test(NID.value.trim())) {
-    mostrarError(
-      "Ingrese un número de identificación válido (de 3 a 20 caracteres: letras, números, punto y guion)",
-    );
-    return false;
-  }
-
-  /* Telefono usuario */
-  if (!/^(?=.{7,20}$)\+?[0-9 ()\-]+$/.test(telefono.value.trim())) {
-    mostrarError(
-      "Ingrese un teléfono válido (de 7 a 20 caracteres: números, espacios, paréntesis, guion y un + inicial)",
-    );
-    return false;
-  }
-
-  /* Departamento */
-  if (sinSeleccion(departamento)) {
-    mostrarError("Seleccione un departamento");
-    return false;
-  }
-
-  /* Municipio */
-  if (municipio.value.trim() == "") {
-    mostrarError("Escriba un municipio");
-    return false;
-  }
-
-  /* Dirección */
-  if (direccion.value.trim() == "") {
-    mostrarError("Escriba una dirección");
-    return false;
-  }
-
-  /* Division Comercial */
-  if (!param_division_comercial && sinSeleccion(division_comercial)) {
-    mostrarError("Seleccione una división comercial");
-    return false;
-  }
-
-  /* Clase de requerimiento */
-  if (sinSeleccion(c_requerimiento)) {
-    mostrarError("Seleccione un tipo de requerimiento");
-    return false;
-  }
-  if (c_requerimiento.value == "Reclamo / Producto No Conforme") {
-    if (lineaSeleccionada() == LINEA_SENALIZACION && sinSeleccion(equipos)) {
-      mostrarError("Seleccione el producto que genera el reclamo");
-      return false;
-    }
-    if (archivosSeleccionados().length === 0) {
-      mostrarError("Por favor Seleccione un archivo de evidencia");
-      return false;
-    }
-  }
-
-  /*Detalle del requerimiento */
-  const largoDetalle = detalle_requerimiento.value.trim().length;
-  if (largoDetalle < 10 || largoDetalle > 4000) {
-    mostrarError("Escriba el detalle de su requerimiento (entre 10 y 4.000 caracteres)");
-    return false;
-  }
-
-  /* Correo del cliente final (opcional) */
-  if (
-    correo_cliente_final.value.trim() != "" &&
-    !validar_email(correo_cliente_final.value.trim())
-  ) {
-    mostrarError("El correo del cliente final es incorrecto");
-    return false;
-  }
-
-  /*Politica de tratamiento de Datos */
-  if (!politica.checked) {
-    mostrarError(
-      "Debe aceptar la Política de Protección de Datos para radicar su solicitud",
-    );
-    return false;
-  }
-  return true;
+function esTaller() {
+  return tipoClienteSeleccionado() === "Taller de Servicio Autorizado";
 }
+
+function esReclamo() {
+  return c_requerimiento.value == "Reclamo / Producto No Conforme";
+}
+
+/*
+  Reglas del formulario en el orden en que aparecen los campos. Cada una dice qué campo
+  se marca, si aplica (aplica) y si está bien (ok). "Siguiente" revisa sólo las del paso
+  actual (pasos.js); el envío las revisa todas.
+*/
+function reglas() {
+  return [
+    {
+      campo: tipo_cliente,
+      aplica: () => param_division_comercial != LINEA_SENALIZACION,
+      ok: () => !sinSeleccion(tipo_cliente),
+      mensaje: "Seleccione el tipo de cliente",
+    },
+    {
+      campo: nombre,
+      ok: () => nombre.value.trim() != "",
+      mensaje: "Escriba su nombre completo",
+    },
+    {
+      campo: correo,
+      ok: () => validar_email(correo.value.trim()),
+      mensaje: "El correo es incorrecto. Se necesita la siguiente estructura: example@example.com",
+    },
+    {
+      campo: telefono,
+      ok: () => /^(?=.{7,20}$)\+?[0-9 ()\-]+$/.test(telefono.value.trim()),
+      mensaje:
+        "Ingrese un teléfono válido (de 7 a 20 caracteres: números, espacios, paréntesis, guion y un + inicial)",
+    },
+    {
+      campo: ID,
+      ok: () => !sinSeleccion(ID),
+      mensaje: "Seleccione un tipo de identificación",
+    },
+    {
+      campo: NID,
+      ok: () => /^[A-Za-z0-9.\-]{3,20}$/.test(NID.value.trim()),
+      mensaje:
+        "Ingrese un número de identificación válido (de 3 a 20 caracteres: letras, números, punto y guion)",
+    },
+    {
+      campo: NID,
+      aplica: () => esTierragro() && ID.value === "RFC",
+      ok: () => RFC.test(NID.value.trim()),
+      mensaje: "El RFC no es válido: 12 o 13 caracteres, como XAXX010101000",
+    },
+    {
+      campo: NID,
+      aplica: () => esTierragro() && ID.value === "CURP",
+      ok: () => CURP.test(NID.value.trim()),
+      mensaje: "La CURP no es válida: 18 caracteres, como GODE561231HDFRRN09",
+    },
+    {
+      campo: nombre_cliente_final,
+      aplica: esTaller,
+      ok: () => nombre_cliente_final.value.trim() != "",
+      mensaje: "Escriba el nombre del cliente final",
+    },
+    {
+      campo: documento_cliente_final,
+      aplica: esTaller,
+      ok: () => documento_cliente_final.value.trim() != "",
+      mensaje: "Escriba el número de documento del cliente final",
+    },
+    {
+      campo: correo_cliente_final,
+      aplica: esTaller,
+      ok: () => validar_email(correo_cliente_final.value.trim()),
+      mensaje: "El correo del cliente final es incorrecto",
+    },
+    {
+      campo: departamento,
+      aplica: () => !esTierragro(),
+      ok: () => !sinSeleccion(departamento),
+      mensaje: "Seleccione un departamento",
+    },
+    {
+      campo: municipio,
+      aplica: () => !esTierragro(),
+      ok: () => !sinSeleccion(municipio),
+      mensaje: "Seleccione un municipio",
+    },
+    {
+      campo: estado_mx,
+      aplica: esTierragro,
+      ok: () => !sinSeleccion(estado_mx),
+      mensaje: "Seleccione un estado",
+    },
+    {
+      campo: municipio_mx,
+      aplica: esTierragro,
+      ok: () => !sinSeleccion(municipio_mx),
+      mensaje: "Seleccione un municipio o alcaldía",
+    },
+    {
+      campo: colonia_mx,
+      aplica: esTierragro,
+      ok: () => colonia_mx.value.trim() != "",
+      mensaje: "Escriba la colonia",
+    },
+    {
+      campo: cp_mx,
+      aplica: esTierragro,
+      ok: () => /^\d{5}$/.test(cp_mx.value.trim()),
+      mensaje: "El código postal debe tener 5 dígitos",
+    },
+    {
+      campo: direccion,
+      ok: () => direccion.value.trim() != "",
+      mensaje: esTierragro() ? "Escriba la calle y el número" : "Escriba una dirección",
+    },
+    {
+      // Conecta guarda hasta 300 caracteres en "direccion"
+      campo: direccion,
+      aplica: esTierragro,
+      ok: () => direccionParaConecta().length <= 300,
+      mensaje: "La dirección es muy larga: acorte la calle o la colonia",
+    },
+    {
+      campo: division_comercial,
+      aplica: () => !param_division_comercial,
+      ok: () => !sinSeleccion(division_comercial),
+      mensaje: "Seleccione una división comercial",
+    },
+    {
+      campo: c_requerimiento,
+      ok: () => !sinSeleccion(c_requerimiento),
+      mensaje: "Seleccione la categoría del requerimiento",
+    },
+    {
+      campo: equipos,
+      aplica: () => esReclamo() && lineaSeleccionada() == LINEA_SENALIZACION,
+      ok: () => !sinSeleccion(equipos),
+      mensaje: "Seleccione el producto que genera el reclamo",
+    },
+    {
+      campo: document.getElementById("customFile1"),
+      aplica: esReclamo,
+      ok: () => archivosSeleccionados().length > 0,
+      mensaje: "Por favor seleccione un archivo de evidencia",
+    },
+    {
+      campo: detalle_requerimiento,
+      ok: () => {
+        const largo = detalle_requerimiento.value.trim().length;
+        return largo >= 10 && largo <= 4000;
+      },
+      mensaje: "Escriba el detalle de su requerimiento (entre 10 y 4.000 caracteres)",
+    },
+    {
+      campo: politica,
+      ok: () => politica.checked,
+      mensaje: "Debe aceptar la Política de Protección de Datos para radicar su solicitud",
+    },
+  ];
+}
+
+/** Primera regla que no se cumple; con `filtro`, sólo entre las reglas que lo pasan. */
+function primerProblema(filtro) {
+  return (
+    reglas().find(
+      (regla) => (!regla.aplica || regla.aplica()) && (!filtro || filtro(regla)) && !regla.ok(),
+    ) || null
+  );
+}
+
+/* Al enviar: todo el formulario. Muestra el error en el modal, marca el campo y va a su paso. */
+function validaciones() {
+  const problema = primerProblema();
+  if (!problema) return true;
+  mostrarError(problema.mensaje);
+  marcarError(problema.campo, problema.mensaje);
+  const paso = pasoDeCampo(problema.campo);
+  if (paso >= 0 && paso !== pasoIndice) irAPaso(paso, false);
+  return false;
+}
+
 
 /* Archivos adjuntos: límites del catálogo */
 
@@ -220,9 +353,15 @@ function validarArchivos(archivos) {
 /*                                       MENSAJES                                        */
 /* ------------------------------------------------------------------------------------- */
 
+// Color del encabezado del modal: "exito", "error" o "cargando" (styles/styles.css)
+function estadoMensaje(estado) {
+  document.getElementById("headermensaje").className =
+    "modal-header modal-estado modal-estado--" + estado;
+}
+
 function mostrarError(mensaje) {
-  document.getElementById("headermensaje").style.background = "#ff3c37";
-  document.getElementById("titulomensaje").innerHTML = "ERROR";
+  estadoMensaje("error");
+  document.getElementById("titulomensaje").innerHTML = "Revise su solicitud";
   document.getElementById("mensaje").innerHTML = mensaje;
 }
 
@@ -236,6 +375,7 @@ function escaparHtml(texto) {
 
 function marcarError(elemento, mensaje) {
   elemento.classList.add("is-invalid");
+  elemento.setAttribute("aria-invalid", "true");
   const feedback = document.createElement("div");
   feedback.className = "invalid-feedback";
   feedback.textContent = mensaje;
@@ -247,6 +387,7 @@ function marcarError(elemento, mensaje) {
 function limpiarError(event) {
   const elemento = event.target;
   elemento.classList.remove("is-invalid");
+  elemento.removeAttribute("aria-invalid");
   elemento.parentNode
     .querySelectorAll(".invalid-feedback")
     .forEach((feedback) => feedback.remove());
@@ -255,6 +396,7 @@ function limpiarError(event) {
 function limpiarErrores() {
   form.querySelectorAll(".is-invalid").forEach((elemento) => {
     elemento.classList.remove("is-invalid");
+    elemento.removeAttribute("aria-invalid");
   });
   form.querySelectorAll(".invalid-feedback").forEach((feedback) => {
     feedback.remove();
@@ -322,12 +464,70 @@ function equipoOnchange(seleccion) {
 }
 
 function cargando(texto = "Cargando...") {
-  document.getElementById("headermensaje").style.background = "#4040ff";
-  document.getElementById("titulomensaje").innerHTML = "Cargando";
+  estadoMensaje("cargando");
+  document.getElementById("titulomensaje").innerHTML = "Enviando";
   document.getElementById("mensaje").innerHTML =
-    '<img src="https://acegif.com/wp-content/uploads/loading-25.gif" alt="Cargando" width="50px" height="50px"><span style="padding-left: 10px">' +
+    '<div class="mensaje-cargando"><span class="giro" aria-hidden="true"></span><span>' +
     escaparHtml(texto) +
-    "</span>";
+    "</span></div>";
+}
+
+/* Municipio: la lista del departamento (Colombia) o del estado (México) elegido */
+function llenarMunicipios(lugar, select, lista, textoSinLugar) {
+  if (!sinSeleccion(lugar) && lista.length === 0) {
+    console.error("No hay municipios para:", lugar.value);
+  }
+  const anterior = select.value;
+  select.innerHTML = "";
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.disabled = true;
+  placeholder.selected = true;
+  placeholder.textContent = lista.length > 0 ? PLACEHOLDER : textoSinLugar;
+  select.appendChild(placeholder);
+  for (const nombre of lista) {
+    const option = document.createElement("option");
+    option.value = nombre;
+    option.textContent = nombre;
+    select.appendChild(option);
+  }
+  select.disabled = lista.length === 0;
+  // Un lugar con un solo municipio (Bogotá D.C.) lo deja elegido
+  if (lista.length === 1) select.value = lista[0];
+  else if (lista.includes(anterior)) select.value = anterior;
+}
+
+function departamentoOnchange(select) {
+  llenarMunicipios(
+    select,
+    municipio,
+    MUNICIPIOS_POR_DEPARTAMENTO[select.value] || [],
+    "Primero elija el departamento",
+  );
+}
+
+function estadoOnchange(select) {
+  llenarMunicipios(select, municipio_mx, MUNICIPIOS_POR_ESTADO[select.value] || [], "Primero elija el estado");
+}
+
+// Los 32 estados de México (js/municipios-mexico.js)
+llenarSelect(estado_mx, Object.keys(MUNICIPIOS_POR_ESTADO));
+
+/* Tierragro: dirección de México y documentos de México; los demás, de Colombia */
+function cambiarPaisDireccion() {
+  const mexico = esTierragro();
+  document.getElementById("direccion_colombia").style.display = mexico ? "none" : "";
+  document.getElementById("direccion_mexico").style.display = mexico ? "" : "none";
+  document.getElementById("ayudaDireccionMexico").style.display = mexico ? "" : "none";
+  document.getElementById("etiquetaDireccion").textContent = mexico ? "Calle y número" : "Dirección";
+  // Conserva el documento elegido si sigue en la lista nueva
+  llenarSelect(ID, documentosIdentificacion());
+  if (!mexico) {
+    estado_mx.value = PLACEHOLDER;
+    estadoOnchange(estado_mx);
+    colonia_mx.value = "";
+    cp_mx.value = "";
+  }
 }
 
 function tipoClienteOnchange(select) {
@@ -341,7 +541,7 @@ function tipoClienteOnchange(select) {
   const esTaller = (valor === "Taller de Servicio Autorizado");
 
   // Mostrar / ocultar
-  seccion.style.display = esTaller ? "flex" : "none"; // o "block" si prefieres
+  seccion.style.display = esTaller ? "" : "none";
 
   // Si NO es taller, limpia valores para no enviar basura
   if (!esTaller) {
@@ -350,8 +550,6 @@ function tipoClienteOnchange(select) {
     correoFinal.value = "";
   }
 
-  nombreFinal.required = esTaller;
-  docFinal.required = esTaller;
-  correoFinal.required = esTaller;
+  cambiarPaisDireccion();
 }
 

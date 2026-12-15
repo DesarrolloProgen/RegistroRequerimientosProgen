@@ -1,392 +1,312 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="es">
   <head>
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, shrink-to-fit=no"
-    />
-    <meta http-equiv="Content-Type" content="text/html;charset=UTF-8" />
     <meta charset="UTF-8" />
-    <!-- Bootstrap CSS -->
-    <link rel="stylesheet" href="./styles/styles.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Registro de Requerimiento Clientes</title>
+    <!-- Bootstrap CSS (reinicio de estilos y modal); progen.css va después y lo sobrescribe -->
     <link
       rel="stylesheet"
       href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.0/css/bootstrap.min.css"
       integrity="sha384-9aIt2nRpC12Uk9gS9baDl411NQApFmC26EwAOH8WgZl5MYYxFfc+NcPb1dKGj7Sk"
       crossorigin="anonymous"
     />
-    <title>Registro de Requerimiento Clientes</title>
+    <!-- Sistema visual PROGEN: copia de ZonaClientes/css/progen.css, no editar aquí -->
+    <link rel="stylesheet" href="./css/progen.css" />
+    <!-- Ajustes propios de este formulario -->
+    <link rel="stylesheet" href="./styles/styles.css" />
   </head>
 
   <body style="overflow-x: hidden">
-    <form id="formulario">
-      <!-- Trampa para bots: una persona no lo ve ni lo llena. -->
-      <div style="position: absolute; left: -10000px" aria-hidden="true">
-        <label for="sitioWeb">Sitio web</label>
-        <input id="sitioWeb" name="sitioWeb" type="text" tabindex="-1" autocomplete="off" />
-      </div>
-      <!--Fila de Tipo cliente-->
-      <div class="row" id="row_tipo_cliente">
-        <div class="col-md-4 offset-md-1">
-          <label for="t_cliente" class="control-label">Tipo de Cliente</label>
-          <select id="t_cliente" name="t_cliente" class="form-control" onchange="tipoClienteOnchange(this)">
-            <option disabled selected>Selecciona una opción</option>
-          </select>
-        </div>
-      </div>
-      <!-- Sección Cliente Final (solo para Taller de servicio) -->
-      <div class="row" id="seccion_cliente_final" style="display: none">
-        <div class="col-md-8 offset-md-1">
-          <label for="nombre_cliente_final" class="control-label"
-            >Nombre Cliente Final</label
-          >
-          <input
-            id="nombre_cliente_final"
-            name="nombre_cliente_final"
-            class="form-control"
-            type="text"
-            maxlength="200"
-            placeholder="Ingrese el nombre del cliente final"
-          />
-        </div>
-
-        <div class="col-md-4 offset-md-1" style="margin-top: 10px">
-          <label for="documento_cliente_final" class="control-label"
-            >No. Documento de Identidad</label
-          >
-          <input
-            id="documento_cliente_final"
-            name="documento_cliente_final"
-            class="form-control"
-            type="text"
-            maxlength="30"
-            placeholder="Ingrese el documento del cliente final"
-          />
-        </div>
-
-        <div class="col-md-4 offset-md" style="margin-top: 10px">
-          <label for="correo_cliente_final" class="control-label"
-            >Correo electrónico</label
-          >
-          <input
-            id="correo_cliente_final"
-            name="correo_cliente_final"
-            class="form-control"
-            type="email"
-            placeholder="Ingrese el correo del cliente final"
-          />
-        </div>
-      </div>
-
-      <!--Fila Nombres y Apellidos-->
-      <div class="row">
-        <div class="col-md-8 offset-md-1">
-          <label for="nombre" class="control-label">Nombres</label>
-          <input
-            id="nombre"
-            class="form-control"
-            type="text"
-            maxlength="200"
-            placeholder="Ingrese su nombre"
-          />
-        </div>
-      </div>
-
-      <!--fila Correo electronico-->
-
-      <div class="row">
-        <div class="col-md-8 offset-md-1">
-          <div class="form-group">
-            <label for="correo">Correo Electrónico</label>
-            <input
-              id="correo"
-              class="form-control"
-              type="text"
-              placeholder="Ingrese su correo electronico"
-            />
+    <div class="pagina">
+      <main class="cuerpo">
+        <form id="formulario" class="formulario" novalidate>
+          <!-- Trampa para bots: una persona no lo ve ni lo llena. -->
+          <div class="trampa" aria-hidden="true">
+            <label for="sitioWeb">Sitio web</label>
+            <input id="sitioWeb" name="sitioWeb" type="text" tabindex="-1" autocomplete="off" />
           </div>
-        </div>
-      </div>
 
-      <!--Fila Tipo y numero de Identificacion y Telefono-->
+          <!-- Indicador de pasos: lo pinta pasos.js (irAPaso) -->
+          <ol id="pasosLista" class="pasos-lista" aria-label="Pasos del formulario"></ol>
+          <p id="pasoActual" class="sr-only" aria-live="polite">Paso 1 de 3</p>
 
-      <div class="row">
-        <div class="col-md-2 offset-md-1">
-          <label for="identificación" class="control-label"
-            >Identificación</label
-          >
-          <select id="ID" name="identificación" class="form-control">
-            <option disabled selected>Selecciona una opción</option>
-          </select>
-        </div>
-        <div class="col-md-3 offset-md">
-          <label for="NID" class="control-label">N° de identificación</label>
-          <input
-            id="NID"
-            name="NID"
-            class="form-control"
-            type="text"
-            maxlength="20"
-            placeholder="Ingrese su numero de identificacion"
-          />
-        </div>
-        <div class="col-md-3 offset-md">
-          <label for="telefono" class="control-label"
-            >Telefono de contacto</label
-          >
-          <input
-            id="telefono"
-            name="telefono"
-            class="form-control"
-            type="tel"
-            maxlength="20"
-            placeholder="Ingrese su numero de telefono"
-          />
-        </div>
-      </div>
+          <!-- Paso 1. Datos de contacto -->
+          <fieldset class="seccion paso">
+            <legend class="seccion-titulo"><span class="seccion-numero" aria-hidden="true">1</span>Datos de contacto</legend>
+            <div class="campos">
+              <!-- Se oculta con ?division_comercial=Señalización (validaciones.js) -->
+              <div class="campo campo-ancho" id="row_tipo_cliente">
+                <label class="etiqueta" for="t_cliente">Tipo de cliente</label>
+                <select id="t_cliente" name="t_cliente" class="entrada" onchange="tipoClienteOnchange(this)">
+                  <option disabled selected>Selecciona una opción</option>
+                </select>
+              </div>
+              <div class="campo campo-ancho">
+                <label class="etiqueta" for="nombre">Nombre completo</label>
+                <input id="nombre" class="entrada" type="text" maxlength="200" autocomplete="name" />
+              </div>
+              <div class="campo">
+                <label class="etiqueta" for="correo">Correo electrónico</label>
+                <input
+                  id="correo"
+                  class="entrada"
+                  type="text"
+                  inputmode="email"
+                  autocomplete="email"
+                  aria-describedby="ayudaCorreo"
+                />
+                <p id="ayudaCorreo" class="ayuda">Aquí le llegan la confirmación y las respuestas.</p>
+              </div>
+              <div class="campo">
+                <label class="etiqueta" for="telefono">Teléfono de contacto</label>
+                <input id="telefono" name="telefono" class="entrada num" type="tel" maxlength="20" autocomplete="tel" />
+              </div>
+              <div class="campo">
+                <label class="etiqueta" for="ID">Tipo de identificación</label>
+                <select id="ID" name="identificación" class="entrada">
+                  <option disabled selected>Selecciona una opción</option>
+                </select>
+              </div>
+              <div class="campo">
+                <label class="etiqueta" for="NID">Número de identificación</label>
+                <input id="NID" name="NID" class="entrada num" type="text" maxlength="20" />
+              </div>
+              <!-- Cliente final: solo para Taller de Servicio Autorizado (tipoClienteOnchange) -->
+              <fieldset id="seccion_cliente_final" class="campo-ancho subseccion" style="display: none">
+                <legend class="subseccion-titulo">Cliente final</legend>
+                <p class="ayuda">Datos del cliente al que el taller le presta el servicio.</p>
+                <div class="campos">
+                  <div class="campo campo-ancho">
+                    <label class="etiqueta" for="nombre_cliente_final">Nombre del cliente final</label>
+                    <input id="nombre_cliente_final" name="nombre_cliente_final" class="entrada" type="text" maxlength="200" />
+                  </div>
+                  <div class="campo">
+                    <label class="etiqueta" for="documento_cliente_final">Número de documento</label>
+                    <input
+                      id="documento_cliente_final"
+                      name="documento_cliente_final"
+                      class="entrada num"
+                      type="text"
+                      maxlength="30"
+                    />
+                  </div>
+                  <div class="campo">
+                    <label class="etiqueta" for="correo_cliente_final">Correo electrónico</label>
+                    <input id="correo_cliente_final" name="correo_cliente_final" class="entrada" type="email" />
+                  </div>
+                </div>
+              </fieldset>
+            </div>
+          </fieldset>
 
-      <!-- Fila Departamento y municipio-->
+          <!-- Paso 2. Dirección: de Colombia o, con el tipo de cliente Tierragro, de México -->
+          <fieldset class="seccion paso">
+            <legend class="seccion-titulo"><span class="seccion-numero" aria-hidden="true">2</span>Dirección</legend>
+            <p id="ayudaDireccionMexico" class="seccion-ayuda" style="display: none">Dirección en México.</p>
+            <div class="campos">
+              <!-- Colombia -->
+              <div id="direccion_colombia" class="grupo-campos">
+                <div class="campo">
+                  <label class="etiqueta" for="Departamento">Departamento</label>
+                  <select id="Departamento" name="Departamento" class="entrada" onchange="departamentoOnchange(this)">
+                    <option disabled selected>Selecciona una opción</option>
+                  </select>
+                </div>
+                <div class="campo">
+                  <label class="etiqueta" for="municipio">Municipio</label>
+                  <!-- Se llena con los municipios del departamento elegido (js/municipios.js) -->
+                  <select id="municipio" name="municipio" class="entrada" disabled>
+                    <option value="" disabled selected>Primero elija el departamento</option>
+                  </select>
+                </div>
+              </div>
 
-      <div class="row">
-        <div class="col-md-4 offset-md-1">
-          <label for="Departamento" class="control-label">Departamento</label>
-          <select id="Departamento" name="Departamento" class="form-control">
-            <option disabled selected>Selecciona una opción</option>
-          </select>
-        </div>
-        <div class="col-md-4 offset-md">
-          <label for="municipio" class="control-label">Municipio</label>
-          <input
-            id="municipio"
-            name="municipio"
-            class="form-control"
-            type="text"
-            maxlength="120"
-            placeholder="Ingrese su municipio"
-          />
-        </div>
-      </div>
+              <!-- México (Tierragro): listas de js/municipios-mexico.js -->
+              <div id="direccion_mexico" class="grupo-campos" style="display: none">
+                <div class="campo">
+                  <label class="etiqueta" for="estado_mx">Estado</label>
+                  <select id="estado_mx" name="estado_mx" class="entrada" onchange="estadoOnchange(this)">
+                    <option value="" disabled selected>Selecciona una opción</option>
+                  </select>
+                </div>
+                <div class="campo">
+                  <label class="etiqueta" for="municipio_mx">Municipio o alcaldía</label>
+                  <select id="municipio_mx" name="municipio_mx" class="entrada" disabled>
+                    <option value="" disabled selected>Primero elija el estado</option>
+                  </select>
+                </div>
+                <div class="campo">
+                  <label class="etiqueta" for="colonia_mx">Colonia</label>
+                  <input id="colonia_mx" name="colonia_mx" class="entrada" type="text" maxlength="80" />
+                </div>
+                <div class="campo">
+                  <label class="etiqueta" for="cp_mx">Código postal</label>
+                  <input
+                    id="cp_mx"
+                    name="cp_mx"
+                    class="entrada num"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="5"
+                    autocomplete="postal-code"
+                    aria-describedby="ayudaCp"
+                  />
+                  <p id="ayudaCp" class="ayuda">5 dígitos.</p>
+                </div>
+              </div>
 
-      <!-- Fila Direccion-->
+              <div class="campo campo-ancho">
+                <label id="etiquetaDireccion" class="etiqueta" for="direccion">Dirección</label>
+                <input id="direccion" name="direccion" class="entrada" type="text" maxlength="300" autocomplete="street-address" />
+              </div>
+            </div>
+          </fieldset>
 
-      <div class="row">
-        <div class="col-md-8 offset-md-1">
-          <label for="direccion" class="control-label">Dirección</label>
-          <input
-            id="direccion"
-            name="direccion"
-            class="form-control"
-            type="text"
-            maxlength="300"
-            placeholder="Ingrese su direccion"
-          />
-        </div>
-      </div>
+          <!-- Paso 3. Requerimiento, autorización y envío -->
+          <div class="paso paso-grupo" data-titulo="Requerimiento y envío">
+          <fieldset class="seccion">
+            <legend class="seccion-titulo"><span class="seccion-numero" aria-hidden="true">3</span>Su requerimiento</legend>
+            <div class="campos">
+              <!-- Se oculta con ?division_comercial=… (validaciones.js) -->
+              <div class="campo" id="row_division_comercial">
+                <label class="etiqueta" for="division_comercial">División comercial</label>
+                <select id="division_comercial" name="division_comercial" class="entrada" onchange="divisionOnchange(this)">
+                  <option disabled selected>Selecciona una opción</option>
+                </select>
+              </div>
+              <div class="campo">
+                <label class="etiqueta" for="categoria_requerimiento">Categoría del requerimiento</label>
+                <select
+                  id="categoria_requerimiento"
+                  name="requerimiento"
+                  class="entrada"
+                  onchange="ticketOnchange(this)"
+                  aria-describedby="helpCategoria"
+                >
+                  <option disabled selected>Selecciona una opción</option>
+                </select>
+              </div>
+              <!-- Descripción de la categoría elegida (ticketOnchange) -->
+              <div class="campo campo-ancho helpCategoria" style="display: none">
+                <p id="helpCategoria" aria-live="polite"></p>
+              </div>
 
-      <!-- Fila Division Comercial  -->
+              <!-- Reclamo o queja: producto y evidencia -->
+              <div id="seccion_garantia" class="campo campo-ancho garantia" style="display: none">
+                <div id="divEquipos" class="campo campo-equipo">
+                  <label class="etiqueta" for="EquiposSenalizacion">Producto que genera el reclamo</label>
+                  <select id="EquiposSenalizacion" name="producto" class="entrada">
+                    <option disabled selected>Selecciona una opción</option>
+                  </select>
+                </div>
 
-      <div class="row" id="row_division_comercial">
-        <div class="col-md-4 offset-md-1">
-          <label for="division_comercial" class="control-label"
-            >División Comercial</label
-          >
-          <select
-            id="division_comercial"
-            name="division_comercial"
-            class="form-control"
-            onchange="divisionOnchange(this)"
-          >
-            <option disabled selected>Selecciona una opción</option>
-          </select>
-        </div>
-      </div>
+                <div>
+                  <span class="etiqueta">Evidencia</span>
+                  <p id="HelpArchivo" class="ayuda">
+                    Le agradecemos cargar una foto o un video donde podamos ver el problema reportado.
+                    <span id="limitesArchivos"></span>
+                  </p>
+                  <div class="documentos">
+                    <div class="doc">
+                      <div class="doc-cabeza">
+                        <div class="doc-info">
+                          <label class="doc-nombre" for="customFile1">Archivo 1</label>
+                        </div>
+                        <div class="doc-archivo">
+                          <input type="file" name="archivo" class="archivo" id="customFile1" />
+                        </div>
+                      </div>
+                    </div>
+                    <div class="doc">
+                      <div class="doc-cabeza">
+                        <div class="doc-info">
+                          <label class="doc-nombre" for="customFile2">Archivo 2</label>
+                        </div>
+                        <div class="doc-archivo">
+                          <input type="file" name="archivo" class="archivo" id="customFile2" />
+                        </div>
+                      </div>
+                    </div>
+                    <div class="doc">
+                      <div class="doc-cabeza">
+                        <div class="doc-info">
+                          <label class="doc-nombre" for="customFile3">Archivo 3</label>
+                        </div>
+                        <div class="doc-archivo">
+                          <input type="file" name="archivo" class="archivo" id="customFile3" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
 
-      <!-- Fila tipo de requerimiento  -->
+              <div class="campo campo-ancho">
+                <label class="etiqueta" for="detalle_requerimiento">Detalle del requerimiento</label>
+                <textarea
+                  class="entrada"
+                  name="detalle_requerimiento"
+                  id="detalle_requerimiento"
+                  maxlength="4000"
+                  rows="6"
+                  aria-describedby="ayudaDetalle"
+                ></textarea>
+                <p id="ayudaDetalle" class="ayuda">Entre 10 y 4.000 caracteres.</p>
+              </div>
+            </div>
+          </fieldset>
 
-      <div class="row">
-        <div class="col-md-4 offset-md-1">
-          <label for="requerimiento" class="control-label"
-            >Categoria de Requerimiento</label
-          >
-          <select
-            id="categoria_requerimiento"
-            name="requerimiento"
-            class="form-control"
-            onchange="ticketOnchange(this)"
-          >
-            <option disabled selected>Selecciona una opción</option>
-          </select>
-        </div>
-        <div class="col-md-4 helpCategoria" style="display: none">
-          <small id="helpCategoria" class="text-muted"> </small>
-        </div>
-      </div>
-
-      <!-- Se muestra el siguiente div si selecciona la opcion reclamo producto no conforme -->
-      <div id="seccion_garantia" style="display: none">
-        <div class="row">
-          <div id="divEquipos" class="col-md-4 offset-md-1">
-            <label for="producto" class="control-label"
-              >Producto que genera el reclamo</label
-            >
-            <select
-              id="EquiposSenalizacion"
-              name="producto"
-              class="form-control"
-            >
-              <option disabled selected>Selecciona una opción</option>
-            </select>
+          <!-- Autorización y envío -->
+          <fieldset class="seccion">
+            <legend class="seccion-titulo">Autorización y envío</legend>
+            <div class="campo">
+              <label class="autorizacion" for="politica">
+                <input id="politica" type="checkbox" />
+                <span
+                  >He leído y acepto la
+                  <a target="_blank" rel="noopener" href="https://www.progen.com.co/proteccion-datos"
+                    >Política de Protección de Datos</a
+                  ></span
+                >
+              </label>
+            </div>
+          </fieldset>
           </div>
-          
-          <div class="col-md-8 offset-md-1">
-            <label for="archivo" class="control-label"
-              >Seleccione Archivo</label
-            >
-            <small id="HelpArchivo" class="form-text text-muted"
-              >Le agradecemos cargar una foto o vídeo en donde podamos
-              evidenciar el problema reportado.
-              <span id="limitesArchivos"></span></small
-            >
-          </div>
-        </div>
 
-        <div class="row">
-          <div class="col-md-8 offset-md-1">
-            <div class="custom-file">
-              <input
-                type="file"
-                name="archivo"
-                class="custom-file-input"
-                id="customFile1"
-              />
-              <label class="custom-file-label" for="customFile1"
-                >Selecciona Archivo No.1</label
-              >
+          <!-- Botonera de los pasos: pasos.js la pone al final de la tarjeta del paso actual -->
+          <div class="pasos-nav">
+            <button id="pasoAnterior" type="button" class="boton-secundario" hidden>Anterior</button>
+            <button id="pasoSiguiente" type="button" class="boton-principal">Siguiente</button>
+            <!-- Sólo en el último paso (pasos.js) -->
+            <button id="boton" type="submit" class="boton-principal" data-toggle="modal" data-target="#exampleModal" hidden>
+              Enviar solicitud
+            </button>
+          </div>
+
+          <div
+            class="modal fade"
+            id="exampleModal"
+            tabindex="-1"
+            role="dialog"
+            aria-labelledby="titulomensaje"
+            aria-hidden="true"
+          >
+            <div class="modal-dialog modal-dialog-centered">
+              <div class="modal-content">
+                <div class="modal-header modal-estado" id="headermensaje">
+                  <h5 class="modal-title" id="titulomensaje">Realizado</h5>
+                  <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
+                    <span aria-hidden="true">&times;</span>
+                  </button>
+                </div>
+                <div id="mensaje" class="modal-body"></div>
+                <div class="modal-footer">
+                  <button type="button" class="boton-principal" data-dismiss="modal">Aceptar</button>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-
-        <div class="row">
-          <div class="col-md-8 offset-md-1">
-            <div class="custom-file">
-              <input
-                type="file"
-                name="archivo"
-                class="custom-file-input"
-                id="customFile2"
-              />
-              <label class="custom-file-label" for="customFile2"
-                >Selecciona Archivo No.2</label
-              >
-            </div>
-          </div>
-        </div>
-
-        <div class="row">
-          <div class="col-md-8 offset-md-1">
-            <div class="custom-file">
-              <input
-                type="file"
-                name="archivo"
-                class="custom-file-input"
-                id="customFile3"
-              />
-              <label class="custom-file-label" for="customFile3"
-                >Selecciona Archivo No.3</label
-              >
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Fila detalle requerimiento  -->
-
-      <div class="row">
-        <div class="col-sm-8 offset-md-1">
-          <label for="detalle_requerimiento" class="control-label"
-            >Escriba el detalle de su requerimiento</label
-          >
-          <!--input id="direccion" class="form-control" type="text" placeholder="Ingrese su direccion"--><br />
-          <textarea
-            style="font-size: smaller"
-            class="form-control"
-            name="detalle_requerimiento"
-            id="detalle_requerimiento"
-            maxlength="4000"
-            cols="50"
-            rows="5"
-          ></textarea>
-        </div>
-      </div>
-
-      <!-- Fila verificación de política.  -->
-
-      <div class="row">
-        <div class="col-sm-8 offset-md-1">
-          <div class="form-check">
-            <input id="politica" type="checkbox" class="form-check-input" />
-            <label class="form-check-label" for="politica"
-              >He leido y acepto la
-              <a
-                target="_blank"
-                href="https://www.progen.com.co/proteccion-datos"
-                >Política de Protección de Datos</a
-              >
-            </label>
-          </div>
-        </div>
-      </div>
-
-      <!-- Fila Boton enviar -->
-
-      <div class="row">
-        <div class="col-md-8 offset-md-1">
-          <input
-            style="margin-top: 3px; font-size: smaller"
-            id="boton"
-            type="submit"
-            class="btn btn-lg btn-success"
-            data-toggle="modal"
-            data-target="#exampleModal"
-            value="Enviar Solicitud"
-          />
-        </div>
-      </div>
-
-      <div
-        class="modal fade"
-        id="exampleModal"
-        tabindex="-1"
-        role="dialog"
-        aria-labelledby="exampleModalLabel"
-        aria-hidden="true"
-      >
-        <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content">
-            <div class="modal-header" id="headermensaje">
-              <h5 class="modal-title" id="titulomensaje">Realizado</h5>
-              <button
-                type="button"
-                class="close"
-                data-dismiss="modal"
-                aria-label="Close"
-              >
-                <span aria-hidden="true">&times;</span>
-              </button>
-            </div>
-            <div id="mensaje" class="modal-body"></div>
-            <div class="modal-footer">
-              <button
-                type="sumbit"
-                class="btn btn-success"
-                data-dismiss="modal"
-              >
-                OK
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
 
       <div
         class="modal fade bd-example-modal-lg"
@@ -764,18 +684,14 @@
               </p>
             </div>
             <div class="modal-footer">
-              <button
-                type="button"
-                class="btn btn-primary"
-                data-dismiss="modal"
-              >
-                Close
-              </button>
+              <button type="button" class="boton-secundario" data-dismiss="modal">Cerrar</button>
             </div>
           </div>
         </div>
       </div>
-    </form>
+        </form>
+      </main>
+    </div>
     <script src="https://cdn.jsdelivr.net/npm/docsearch.js@2/dist/cdn/docsearch.min.js"></script>
     <script
       src="https://code.jquery.com/jquery-3.5.1.slim.min.js"
@@ -795,7 +711,10 @@
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.2.0/jquery.min.js"></script>
     <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="./js/config.js"></script>
+    <script src="./js/municipios.js"></script>
+    <script src="./js/municipios-mexico.js"></script>
     <script src="./js/validaciones.js"></script>
+    <script src="./js/pasos.js"></script>
     <script src="./js/main.js"></script>
   </body>
 </html>
